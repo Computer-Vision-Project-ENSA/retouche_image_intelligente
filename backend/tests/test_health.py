@@ -19,3 +19,9 @@ def test_health_check():
 
 
 
+def test_health_response_is_not_cached():
+    response = client.get("/api/health")
+
+    assert "no-store" in response.headers.get(
+        "cache-control", ""
+    ).lower()
