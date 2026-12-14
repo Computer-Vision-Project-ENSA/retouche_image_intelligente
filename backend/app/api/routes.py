@@ -1,7 +1,7 @@
 
 from io import BytesIO
 
-from fastapi import APIRouter, File, UploadFile, HTTPException
+from fastapi import APIRouter, File, UploadFile, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from PIL import Image, UnidentifiedImageError
 
@@ -9,7 +9,10 @@ router = APIRouter()
 
 
 @router.get("/health")
-def health_check():
+def health_check(response: Response):
+
+    response.headers["Cache-Control"] = "no-store"
+
     return {
         "status": "ok",
         "service": "image-retouching-api"
