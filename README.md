@@ -42,7 +42,8 @@ Le projet s'appuie sur des modèles pré-entraînés pour privilégier la compr�
 - **Backend :** FastAPI.
 - **Environnement d'expérimentation :** Google Colab ou Kaggle (GPU selon les ressources disponibles).
 - **Conteneurisation :** Docker.
-- **CI/CD :** GitHub Actions.
+- **CI/CD :** GitHub Actions et Jenkins.
+- **Déploiement :** Azure Container Apps.
 
 ---
 
@@ -117,9 +118,14 @@ Regroupe les modèles pré-entraînés et les fonctions nécessaires à leur uti
 - **Baseline :** OpenCV Telea pour comparer les résultats.
 - **Expérimentation optionnelle :** Stable Diffusion Inpainting.
 
-**CI/CD — GitHub Actions**
+**CI/CD — GitHub Actions & Jenkins**
 
-Automatisation des tests, de la validation du code, de la construction des images Docker et du déploiement de l'application.
+- **GitHub Actions CI :** validation automatique des Pull Requests,
+  tests backend avec Pytest, analyse ESLint et build React.
+- **Jenkins CI :** pipeline déclaratif composé des stages Checkout,
+  Build et Test, avec déclenchement automatique via Poll SCM.
+- **GitHub Actions CD :** construction de l'image Docker,
+  publication sur GHCR et déploiement manuel sur Azure Container Apps.
 
 ### Pipeline de traitement
 
