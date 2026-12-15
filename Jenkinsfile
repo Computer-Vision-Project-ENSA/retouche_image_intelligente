@@ -68,13 +68,35 @@ pipeline {
         }
     }
 
+
     post {
         always {
             junit testResults: 'test-reports/*.xml',
-                  allowEmptyResults: true
+                allowEmptyResults: true
         }
 
         success {
+            echo 'Generating IntelliRetouch artifact'
+
+            sh '''
+                mkdir -p artifacts
+
+                git rev-parse HEAD > VERSION.txt
+
+                tar --exclude='__pycache__' \
+                    --exclude='*.pyc' \
+                    -czf artifacts/intelliretouch-${BUILD_NUMBER}.tar.gz \
+                    backend/app \
+                    backend/requirements.txt \
+                    frontend/dist \
+                    VERSION.txt
+
+                ls -lh artifacts/
+            '''
+
+            archiveArtifacts artifacts: 'artifacts/*.tar.gz',
+                            fingerprint: true
+
             echo 'IntelliRetouch CI pipeline succeeded'
         }
 
@@ -82,4 +104,5 @@ pipeline {
             echo 'Pipeline failed. Check Console Output.'
         }
     }
+
 }
