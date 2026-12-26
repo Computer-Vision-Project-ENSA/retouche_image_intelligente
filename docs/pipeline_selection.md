@@ -14,12 +14,12 @@ rater who did not see the method names. Time: median per photo, with a box.
 | Method | LPIPS, box | LPIPS, click | Human score | Time | GPU memory |
 |---|---|---|---|---|---|
 | Do nothing | 0.403 | 0.403 | not rated | - | - |
-| MobileSAM + Telea | 0.280 | 0.307 | 1.78 | 0.08 s | 0.3 GB |
-| **MobileSAM + LaMa** | **0.139** | 0.176 | 3.62 | 0.26 s | 0.5 GB |
+| MobileSAM + Telea | 0.280 | 0.307 | 1.74 | 0.08 s | 0.3 GB |
+| **MobileSAM + LaMa** | **0.139** | 0.176 | 3.60 | 0.26 s | 0.5 GB |
 | MobileSAM + Stable Diffusion 1.5 | 0.176 | 0.215 | 3.28 | 4.6 s | 3.2 GB |
-| SAM 2 + Telea | 0.283 | 0.302 | not rated | 0.16 s | 0.6 GB |
-| SAM 2 + LaMa | **0.139** | **0.174** | **3.74** | 0.34 s | 0.8 GB |
-| SAM 2 + Stable Diffusion 1.5 | 0.180 | 0.211 | not rated | 4.3 s | 3.5 GB |
+| SAM 2 + Telea | 0.283 | 0.302 | 1.56 | 0.16 s | 0.6 GB |
+| SAM 2 + LaMa | **0.139** | **0.174** | **3.76** | 0.34 s | 0.8 GB |
+| SAM 2 + Stable Diffusion 1.5 | 0.180 | 0.211 | 3.12 | 4.3 s | 3.5 GB |
 
 The inpainter matters much more than the segmenter: with the same inpainter, changing the
 segmenter moves the mean LPIPS by 0.005 at most. SAM 2 + Telea and SAM 2 + Stable
@@ -52,12 +52,12 @@ real object.
 
 | Size | MobileSAM + Telea | MobileSAM + LaMa | MobileSAM + SD | SAM 2 + Telea | SAM 2 + LaMa | SAM 2 + SD |
 |---|---|---|---|---|---|---|
-| Small (10) | 0.276 (1.9) | 0.142 (4.2) | 0.211 (3.4) | 0.281 | 0.146 (4.2) | 0.217 |
-| Medium (20) | 0.268 (2.0) | 0.133 (3.8) | 0.174 (3.3) | 0.272 | 0.135 (4.0) | 0.179 |
-| Large (20) | 0.294 (1.5) | 0.143 (3.2) | 0.163 (3.3) | 0.297 | 0.141 (3.3) | 0.164 |
+| Small (10) | 0.276 (1.90) | 0.142 (4.20) | 0.211 (3.40) | 0.281 (1.70) | 0.146 (4.20) | 0.217 (3.40) |
+| Medium (20) | 0.268 (1.95) | 0.133 (3.75) | 0.174 (3.25) | 0.272 (1.75) | 0.135 (4.00) | 0.179 (3.15) |
+| Large (20) | 0.294 (1.45) | 0.143 (3.15) | 0.163 (3.25) | 0.297 (1.30) | 0.141 (3.30) | 0.164 (2.95) |
 
-The counts in brackets are for real objects. Large objects are the weak point of LaMa
-for the human rater: there, Stable Diffusion is as good.
+Large objects are the weak point of LaMa
+for the human rater: there, MobileSAM + Stable Diffusion is as good.
 
 ## Two examples
 
@@ -90,10 +90,11 @@ Read on each project page on 26 December 2026.
 - Pasted objects (test B) have no shadow and sharper edges than real ones, so they are
   easier to find. Shadows of real objects are not removed by any method.
 - "Not significant" does not mean "equal": 50 photos cannot show a small difference.
-- **One person gave the human scores.** They agree that Telea is the worst. The gap
-  between MobileSAM + LaMa and Stable Diffusion is not significant for them (p = 0.075),
-  while it is for LPIPS (p < 0.001). SAM 2 + Telea and SAM 2 + Stable Diffusion have no
-  human score.
+- **One person gave the 300 human scores**, in two sessions: SAM 2 + Telea and SAM 2 +
+  Stable Diffusion were scored later than the others. The scores confirm that the Telea
+  methods are the worst (p < 0.001) and show no significant difference between the two
+  LaMa methods (p = 0.23). The gap between MobileSAM + LaMa and MobileSAM + Stable
+  Diffusion is not significant for them (p = 0.09), while it is for LPIPS (p < 0.001).
 - With a click on real objects, SAM 2 finds better masks (IoU 0.738 against 0.680,
   p = 0.09). If most users click, test it again with more photos.
 - One Stable Diffusion result of 400 was blocked by its safety filter and is not in the
