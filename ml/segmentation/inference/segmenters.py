@@ -33,6 +33,10 @@ class Segmenter:
         if self.predictor is None:
             self.predictor = self._build_predictor()
 
+    def forget_image(self):
+        """Encode the next image again, even if it is the same (for fair timings)."""
+        self._image_key = None
+
     def _predict(self, image, point, box):
         # The encoder runs again only when the image changes.
         key = (image.shape, hashlib.md5(image.tobytes()).hexdigest())

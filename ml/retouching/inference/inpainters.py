@@ -117,7 +117,7 @@ class StableDiffusionInpainter(Inpainter):
 
         dtype = torch.float16 if self.device.startswith("cuda") else torch.float32
         pipe = StableDiffusionInpaintPipeline.from_pretrained(
-            self.MODEL_ID, torch_dtype=dtype
+            self.MODEL_ID, torch_dtype=dtype, variant="fp16", use_safetensors=True
         ).to(self.device)
         pipe.set_progress_bar_config(disable=True)
         return pipe

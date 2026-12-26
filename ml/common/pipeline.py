@@ -38,6 +38,7 @@ class EmptyMaskError(ValueError):
 class RemovalResult:
     image: np.ndarray  # RGB uint8, same size as the input
     mask: np.ndarray  # uint8, 1 on every pixel that was rebuilt
+    object_mask: np.ndarray  # the same before dilation: what the segmenter found
     timings: dict  # milliseconds: load, segmentation, mask, inpainting, total
     segmenter: str
     inpainter: str  # for example "lama", or "telea (fallback)"
@@ -230,8 +231,16 @@ class ObjectRemovalPipeline:
                     "No object was found here. Try another click, or draw a box."
                 )
             with step("mask"):
+                object_mask = mask
                 mask = dilate(mask, self.settings["dilation_px"])
             with step("inpainting"):
                 output, inpainter_name = self._inpaint(image, mask)
 
-        return RemovalResult(output, mask, timings, segmenter.name, inpainter_name)
+        return RemovalResult(
+            image=output,
+            mask=mask,
+            object_mask=object_mask,
+            timings=timings,
+            segmenter=segmenter.name,
+            inpainter=inpainter_name,
+        )
