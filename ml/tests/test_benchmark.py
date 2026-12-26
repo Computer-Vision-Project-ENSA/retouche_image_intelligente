@@ -142,7 +142,9 @@ def test_summary_keeps_machines_apart_and_marks_missing_methods(world):
         "do_nothing",
         "mobilesam_lama",
         "mobilesam_sd",
+        "sam2_telea",
         "sam2_lama",
+        "sam2_sd",
     }
     assert missing[rb.IMAGE_SCORES + rb.TIMES].isna().all(axis=None)
 
@@ -167,7 +169,7 @@ def test_the_gallery_and_blind_ratings(world):
 
 
 def test_choose_methods():
-    assert "mobilesam_sd" not in rb.choose_methods(None, "cpu")
+    assert not rb.NEEDS_GPU & set(rb.choose_methods(None, "cpu"))
     assert rb.choose_methods(None, "cuda") == list(rb.METHODS)
     with pytest.raises(SystemExit, match="needs a GPU"):
         rb.choose_methods(["mobilesam_sd"], "cpu")

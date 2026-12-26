@@ -56,9 +56,11 @@ METHODS = {
     "mobilesam_telea": ("mobilesam", "telea"),
     "mobilesam_lama": ("mobilesam", "lama"),
     "mobilesam_sd": ("mobilesam", "sd"),
+    "sam2_telea": ("sam2", "telea"),
     "sam2_lama": ("sam2", "lama"),
+    "sam2_sd": ("sam2", "sd"),
 }
-NEEDS_GPU = {"mobilesam_sd"}
+NEEDS_GPU = {"mobilesam_sd", "sam2_sd"}
 PROMPTS = ("box", "click")
 REGION_PX = 5  # same dilation as the pipeline
 
