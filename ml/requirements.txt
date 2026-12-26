@@ -4,7 +4,8 @@
 #   uv pip install --torch-backend=cpu -r ml/requirements.txt pytest ruff
 #
 # --torch-backend=cpu avoids downloading several GB of GPU libraries.
-torch==2.16.0
+# Do not use torch 2.16: it cannot open TorchScript files, and LaMa is one.
+torch==2.15.0
 torchvision==0.29.2
 numpy==2.4.6
 opencv-python-headless==5.1.0.95
