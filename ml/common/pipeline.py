@@ -6,6 +6,11 @@
     result = pipeline.process(image, click_coords=(320, 180))
     result = pipeline.process(image, options={"box": [x1, y1, x2, y2]})
 
+The same work in two steps, to correct the mask in between:
+
+    mask = pipeline.segment(image, click_coords=(320, 180))
+    filled, model_name = pipeline.inpaint(image, mask)
+
 Keep one pipeline and call it many times: the models are loaded only once.
 Settings come from `ml/configs/pipeline.yaml`. Any of them can be replaced:
 
@@ -29,9 +34,16 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "pipeline.yaml"
 
+# Larger photos are filled on a crop around the mask, never sent whole to the model.
+MAX_SIDE = 1024
+# The crop shows the model at least this many pixels of background on each side...
+MIN_CONTEXT = 128
+# ...and more around a large hole: this part of its longest side.
+CONTEXT_RATIO = 0.5
+
 
 class EmptyMaskError(ValueError):
-    """The segmenter found no object at this place."""
+    """No object was found at this place, or the given mask is empty."""
 
 
 @dataclass
@@ -63,6 +75,26 @@ def dilate(mask, px):
         return mask.copy()
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * px + 1, 2 * px + 1))
     return cv2.dilate(mask, kernel)
+
+
+def _crop_range(first, last, context, size):
+    """Start and end of the crop on one axis, inside an image of `size` pixels.
+
+    Near a border, the crop is moved instead of cut: the model keeps its context.
+    """
+    length = min(size, last - first + 1 + 2 * context)
+    start = min(max(0, first - context), size - length)
+    return start, start + length
+
+
+def crop_around(mask):
+    """Return the (rows, columns) slices of the mask with some context around it."""
+    x, y, w, h = cv2.boundingRect(mask)
+    context = max(MIN_CONTEXT, round(CONTEXT_RATIO * max(w, h)))
+    height, width = mask.shape
+    rows = _crop_range(y, y + h - 1, context, height)
+    columns = _crop_range(x, x + w - 1, context, width)
+    return slice(*rows), slice(*columns)
 
 
 def resolve_device(device):
@@ -97,6 +129,17 @@ def _check_image(image):
             "image must be RGB uint8 with shape (H, W, 3), "
             f"got {image.dtype} with shape {image.shape}."
         )
+
+
+def _check_mask(mask, image):
+    """Return the mask as uint8 with 0 and 1. Any value above 0 is in the hole."""
+    mask = np.asarray(mask)
+    if mask.shape != image.shape[:2]:
+        raise ValueError(f"Mask {mask.shape} does not fit image {image.shape[:2]}.")
+    mask = (mask > 0).astype(np.uint8)
+    if not mask.any():
+        raise EmptyMaskError("The mask is empty: there is nothing to remove.")
+    return mask
 
 
 def _check_prompt(click, box, width, height):
@@ -161,8 +204,7 @@ class ObjectRemovalPipeline:
             self._models[role] = choice
         return self._models[role]
 
-    def _load_models(self):
-        self._model("segmenter").load()
+    def _load_inpainter(self):
         if self._inpainter_broken:
             return
         try:
@@ -195,6 +237,59 @@ class ObjectRemovalPipeline:
         fallback = self._model("fallback")
         return fallback(image, mask), f"{fallback.name} (fallback)"
 
+    def _inpaint_large(self, image, mask):
+        """Same as `_inpaint` for a large photo: only a crop goes to the model."""
+        area = crop_around(mask)
+        crop, hole = image[area], mask[area]
+        h, w = hole.shape
+        scale = MAX_SIDE / max(h, w)
+        if scale >= 1:
+            filled, name = self._inpaint(crop, hole)
+        else:
+            size = (max(1, round(w * scale)), max(1, round(h * scale)))
+            small = cv2.resize(crop, size, interpolation=cv2.INTER_AREA)
+            # A small pixel that covers even a bit of the hole belongs to the hole.
+            # Otherwise the edge of the object would stay visible to the model.
+            small_hole = cv2.resize(
+                hole.astype(np.float32), size, interpolation=cv2.INTER_AREA
+            )
+            small_hole = (small_hole > 0).astype(np.uint8)
+            filled, name = self._inpaint(small, small_hole)
+            filled = cv2.resize(filled, (w, h), interpolation=cv2.INTER_CUBIC)
+        result = image.copy()
+        result[area][hole == 1] = filled[hole == 1]
+        return result, name
+
+    def segment(self, image, click_coords=None, box=None):
+        """Find one object. Return its mask before dilation: uint8, 1 on the object.
+
+        Give `click_coords=(x, y)` or `box=[x1, y1, x2, y2]`, in pixels of the image.
+        """
+        _check_image(image)
+        height, width = image.shape[:2]
+        _check_prompt(click_coords, box, width, height)
+        if box is not None:
+            box = pad_box(box, self.settings["box_padding"], width, height)
+        mask = self._model("segmenter").segment(image, point=click_coords, box=box)
+        if not mask.any():
+            raise EmptyMaskError(
+                "No object was found here. Try another click, or draw a box."
+            )
+        return mask
+
+    def inpaint(self, image, mask):
+        """Fill exactly this mask: it is not dilated here (see `dilate`).
+
+        Return the filled image, same size as the input, and the name of the model
+        that made it. All pixels outside the mask stay identical.
+        """
+        _check_image(image)
+        mask = _check_mask(mask, image)
+        self._load_inpainter()
+        if max(mask.shape) > MAX_SIDE:
+            return self._inpaint_large(image, mask)
+        return self._inpaint(image, mask)
+
     def process(self, image, click_coords=None, options=None) -> RemovalResult:
         """Remove one object from an RGB uint8 image.
 
@@ -220,27 +315,20 @@ class ObjectRemovalPipeline:
 
         with step("total"):
             with step("load"):
-                self._load_models()
-            segmenter = self._model("segmenter")
+                self._model("segmenter").load()
+                self._load_inpainter()
             with step("segmentation"):
-                if box is not None:
-                    box = pad_box(box, self.settings["box_padding"], width, height)
-                mask = segmenter.segment(image, point=click_coords, box=box)
-            if not mask.any():
-                raise EmptyMaskError(
-                    "No object was found here. Try another click, or draw a box."
-                )
+                object_mask = self.segment(image, click_coords, box)
             with step("mask"):
-                object_mask = mask
-                mask = dilate(mask, self.settings["dilation_px"])
+                mask = dilate(object_mask, self.settings["dilation_px"])
             with step("inpainting"):
-                output, inpainter_name = self._inpaint(image, mask)
+                output, inpainter_name = self.inpaint(image, mask)
 
         return RemovalResult(
             image=output,
             mask=mask,
             object_mask=object_mask,
             timings=timings,
-            segmenter=segmenter.name,
+            segmenter=self._model("segmenter").name,
             inpainter=inpainter_name,
         )
