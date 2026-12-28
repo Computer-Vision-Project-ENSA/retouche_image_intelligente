@@ -1,8 +1,9 @@
 
 import { useState } from "react";
 import "./App.css";
+import { Editor } from "./components/editor/Editor";
 
-type Page = "home" | "team";
+type Page = "home" | "team" | "editor";
 
 const teamMembers = [
   {
@@ -33,11 +34,16 @@ const teamMembers = [
 
 function App() {
   const [page, setPage] = useState<Page>("home");
-  const [message, setMessage] = useState("");
+  const [editorOpened, setEditorOpened] = useState(false);
 
   function navigate(nextPage: Page) {
     setPage(nextPage);
     window.scrollTo(0, 0);
+  }
+
+  function openEditor() {
+    setEditorOpened(true);
+    navigate("editor");
   }
 
   return (
@@ -66,7 +72,14 @@ function App() {
         </nav>
       </header>
 
-      {page === "home" ? (
+      {/* Hidden, not removed: the photo is kept when the user visits another page. */}
+      {editorOpened && (
+        <div className="editor-page" hidden={page !== "editor"}>
+          <Editor />
+        </div>
+      )}
+
+      {page === "home" && (
         <main className="hero" id="home">
           <span className="eyebrow">
             LA RETOUCHE RÉINVENTÉE
@@ -85,20 +98,15 @@ function App() {
 
           <button
             className="primary-button"
-            onClick={() =>
-              setMessage(
-                "Bienvenue ! Votre espace de retouche sera bientôt disponible."
-              )
-            }
+            onClick={openEditor}
           >
             Commencer la retouche →
           </button>
 
-          {message && (
-            <div className="message">{message}</div>
-          )}
         </main>
-      ) : (
+      )}
+
+      {page === "team" && (
         <main className="team-page">
           <span className="eyebrow">LES VISAGES DERRIÈRE L'INNOVATION</span>
 

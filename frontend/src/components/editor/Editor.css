@@ -1,0 +1,282 @@
+/* App.css styles every <button>, so the rules below start with .editor. */
+.editor {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 10px 5% 40px;
+  text-align: center;
+}
+
+.editor h1 {
+  font-size: clamp(28px, 4vw, 44px);
+  margin: 10px 0;
+}
+
+.editor-help {
+  margin: 0 0 22px;
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.editor-error {
+  max-width: 640px;
+  margin: 20px auto 0;
+  padding: 12px 18px;
+  border: 1px solid #f87171;
+  border-radius: 12px;
+  background: #2a1620;
+  color: #fecaca;
+}
+
+.editor button {
+  margin: 0;
+  width: auto;
+  max-width: none;
+}
+
+.editor button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.editor :is(button, a, input):focus-visible {
+  outline: 3px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+/* Choice of the photo */
+.drop-zone {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 60px 24px;
+  border: 2px dashed #3b4568;
+  border-radius: 22px;
+  background: #11182b;
+  color: #94a3b8;
+}
+
+.drop-zone-over {
+  border-color: #6366f1;
+  background: #151c32;
+}
+
+.drop-title {
+  margin: 0;
+  color: white;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.drop-privacy {
+  margin: 22px 0 0;
+  font-size: 13px;
+}
+
+/* Photo and mask */
+.stage-area {
+  position: relative;
+}
+
+.stage {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stage-select,
+.stage-add,
+.stage-erase {
+  /* The finger draws on the photo instead of scrolling the page. */
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.stage img,
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage canvas {
+  pointer-events: none;
+}
+
+.selection-box {
+  position: absolute;
+  border: 2px solid white;
+  background: rgb(99 102 241 / 25%);
+  box-shadow: 0 0 0 1px #0b1020;
+  pointer-events: none;
+}
+
+.brush-cursor {
+  position: absolute;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0b1020;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Calculation in progress */
+.busy {
+  position: absolute;
+  inset: auto 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgb(11 16 32 / 90%);
+  font-size: 14px;
+  text-align: left;
+}
+
+.busy-blocking {
+  inset: 0;
+  justify-content: center;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  background: rgb(11 16 32 / 70%);
+}
+
+.spinner {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #3b4568;
+  border-top-color: #a5b4fc;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Tools and actions */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px 28px;
+  margin-top: 20px;
+}
+
+.tool-group,
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.editor-actions {
+  margin-top: 24px;
+}
+
+.editor .tool-button,
+.editor .secondary-button {
+  border: 1px solid #3b4568;
+  background: #151c32;
+}
+
+.editor .tool-button {
+  padding: 10px 16px;
+  font-size: 14px;
+}
+
+.editor .tool-button[aria-pressed='true'] {
+  border-color: #6366f1;
+  background: #6366f1;
+}
+
+.editor :is(.tool-button, .secondary-button):hover:enabled {
+  border-color: #a5b4fc;
+}
+
+.tool-slider {
+  display: grid;
+  gap: 6px;
+  width: 200px;
+  color: #cbd5e1;
+  font-size: 14px;
+  text-align: left;
+}
+
+.tool-slider input {
+  width: 100%;
+  accent-color: #6366f1;
+}
+
+/* Before / after */
+.compare {
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+
+.compare input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.compare-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: white;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.compare-line span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #6366f1;
+  transform: translate(-50%, -50%);
+}
+
+.compare input:focus-visible + .compare-line span {
+  outline: 3px solid white;
+}
+
+.compare-label {
+  position: absolute;
+  top: 12px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgb(11 16 32 / 75%);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.compare-before {
+  left: 12px;
+}
+
+.compare-after {
+  right: 12px;
+}
