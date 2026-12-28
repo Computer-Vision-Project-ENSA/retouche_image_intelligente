@@ -25,3 +25,7 @@ frontend/dist/
 *.safetensors
 ml/data/
 ml/notebooks/
+
+# Results of the benchmark
+results/
+**/*.ipynb
