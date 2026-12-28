@@ -4,6 +4,36 @@ Ce projet académique de Computer Vision consiste à développer une application
 
 ---
 
+## Démarrer l'application
+
+Avec Docker (le premier lancement est long, car il télécharge les modèles) :
+
+```bash
+bash run_app.sh               # http://localhost:7860
+bash run_app.sh --port 7861   # si le port 7860 est déjà utilisé
+```
+
+Pour développer, sans Docker (Python 3.11, [uv](https://docs.astral.sh/uv/) et Node.js 22) :
+
+```bash
+uv venv --python 3.11 && source .venv/bin/activate
+uv pip install --torch-backend=cpu -r backend/requirements-dev.txt -r ml/requirements.txt
+uvicorn backend.app.main:app --port 7860    # API
+
+cd frontend && npm ci && npm run dev        # interface, dans un autre terminal
+```
+
+Tests :
+
+```bash
+python -m pytest backend/tests ml/tests
+cd frontend && npm run lint && npm run test && npm run build
+```
+
+Mise en ligne sur Azure : voir [docs/deployment.md](docs/deployment.md).
+
+---
+
 ## Présentation du Projet
 
 L'objectif est d'effacer des éléments non désirés sur des photos fixes en deux étapes principales :
@@ -19,8 +49,8 @@ Le projet s'appuie sur des modèles pré-entraînés pour privilégier la compr�
 
 ### Inclus dans le projet :
 
-- Photos fixes (un objet à la fois, sélection par clic).
-- Interface web simple.
+- Photos fixes (un objet à la fois, sélection par clic ou par rectangle).
+- Interface web simple, avec correction du masque au pinceau.
 - Comparaison visuelle avant/après et téléchargement des résultats.
 - Développement d'une API Backend pour orchestrer les modèles.
 - Mise en place d'une pipeline CI/CD pour automatiser les tests et le déploiement.
@@ -35,8 +65,9 @@ Le projet s'appuie sur des modèles pré-entraînés pour privilégier la compr�
 
 ## Choix Techniques
 
-- **Segmentation :** SAM (version ViT-B) pour un masque précis à partir d'un simple clic.
-- **Inpainting :** LaMa (rapide et performant pour la suppression d'objets) ; OpenCV (Telea) comme baseline simple ; Stable Diffusion Inpainting envisagé en option pour les grandes zones si le temps le permet.
+- **Segmentation :** MobileSAM, à partir d'un clic ou d'un rectangle.
+- **Inpainting :** LaMa ; OpenCV (Telea) prend le relais si LaMa ne peut pas fonctionner. Stable Diffusion a été testé, mais pas retenu.
+- **Choix des modèles :** six combinaisons comparées, voir [docs/pipeline_selection.md](docs/pipeline_selection.md).
 - **Langage & Bibliothèques :** Python, PyTorch, OpenCV.
 - **Interface Web :** React, TypeScript et Vite.
 - **Backend :** FastAPI.
@@ -59,13 +90,15 @@ Cette organisation permet de séparer l'interface utilisateur, la logique applic
 retouche_image_intelligente/
 │
 ├── frontend/                   # Interface utilisateur React
-│   ├── src/                    # Composants, pages et services
+│   ├── src/
+│   │   ├── components/editor/  # Éditeur : photo, sélection, pinceau, avant/après
+│   │   └── utils/              # Coordonnées, masque, appels à l'API (avec tests)
 │   └── public/                 # Ressources statiques
 │
 ├── backend/                    # API FastAPI
 │   ├── app/
 │   │   ├── api/                # Endpoints REST
-│   │   ├── services/           # Orchestration des traitements
+│   │   ├── services/           # Lecture des images, appel des modèles
 │   │   ├── schemas/            # Validation des requêtes
 │   │   └── main.py             # Point d'entrée de l'API
 │   └── tests/                  # Tests Backend
@@ -81,7 +114,10 @@ retouche_image_intelligente/
 │   │   ├── evaluation/         # Évaluation de l'inpainting
 │   │   └── inference/          # Reconstruction des images
 │   │
+│   ├── benchmark/              # Comparaison des modèles
+│   ├── configs/                # Réglages du pipeline
 │   ├── common/
+│   │   ├── pipeline.py         # Segmentation + inpainting
 │   │   ├── preprocessing/      # Prétraitement des images
 │   │   └── postprocessing/     # Post-traitement des résultats
 │   │
@@ -94,7 +130,8 @@ retouche_image_intelligente/
 │       └── cd.yml              # Déploiement continu
 │
 ├── docs/                       # Documentation technique
-├── docker-compose.yml          # Configuration Docker
+├── Dockerfile                  # Application complète, modèles inclus
+├── run_app.sh                  # Construit et démarre l'application
 ├── .gitignore
 └── README.md
 ```
@@ -103,20 +140,28 @@ retouche_image_intelligente/
 
 **Frontend — React & TypeScript**
 
-Interface permettant à l'utilisateur d'importer une image, de sélectionner un objet par clic, de visualiser le résultat avant/après et de télécharger l'image modifiée.
+Interface permettant à l'utilisateur d'importer une image, de sélectionner un objet par clic ou par rectangle, de corriger le masque (marge, pinceau), de comparer avant/après et de télécharger l'image modifiée en taille réelle.
 
 **Backend — FastAPI**
 
-API REST chargée de recevoir les images et les coordonnées de sélection, d'orchestrer les opérations de segmentation et d'inpainting, puis de retourner le résultat au Frontend.
+API REST sans mémoire : le navigateur envoie la photo à chaque requête, et rien n'est enregistré.
+
+| Route | Reçoit | Renvoie |
+| --- | --- | --- |
+| `GET /api/health` | | État du serveur |
+| `POST /api/segment` | `file`, et `x`, `y` ou `x1`, `y1`, `x2`, `y2` (pixels de la photo d'origine) | JSON : `width`, `height`, `mask` (PNG en base64), `timings` |
+| `POST /api/inpaint` | `file`, `mask` (PNG de même taille) | PNG en taille réelle |
+| `POST /api/process` | `file` | La même image en PNG (ancienne route de test) |
+
+Limites : JPEG ou PNG, 15 Mo, 25 mégapixels. Documentation interactive : `/docs`.
 
 **Machine Learning — Computer Vision**
 
 Regroupe les modèles pré-entraînés et les fonctions nécessaires à leur utilisation :
 
-- **Segmentation :** SAM (ViT-B) pour générer le masque de l'objet sélectionné.
+- **Segmentation :** MobileSAM pour générer le masque de l'objet sélectionné.
 - **Inpainting :** LaMa pour reconstruire la zone masquée.
-- **Baseline :** OpenCV Telea pour comparer les résultats.
-- **Expérimentation optionnelle :** Stable Diffusion Inpainting.
+- **Secours :** OpenCV Telea, si LaMa ne peut pas fonctionner.
 
 **CI/CD — GitHub Actions & Jenkins**
 
@@ -130,37 +175,26 @@ Regroupe les modèles pré-entraînés et les fonctions nécessaires à leur uti
 ### Pipeline de traitement
 
 ```text
-Utilisateur
+Photo + clic ou rectangle
     │
     ▼
-Frontend (React)
+POST /api/segment (MobileSAM)
     │
-    │ Image + Coordonnées du clic
+    │ Masque de l'objet
     ▼
-Backend (FastAPI)
+Correction dans le navigateur (marge, pinceau)
     │
+    │ Photo + masque corrigé
     ▼
-Segmentation (SAM)
-    │
-    │ Masque binaire
-    ▼
-Inpainting (LaMa)
+POST /api/inpaint (LaMa)
     │
     │ Image reconstruite
     ▼
-Backend (FastAPI)
-    │
-    ▼
-Frontend
-    │
-    ▼
-Visualisation avant/après
+Comparaison avant/après
 et téléchargement
 ```
 
-Les expérimentations et l'évaluation des modèles seront réalisées sur Kaggle ou Google Colab, en utilisant les ressources GPU disponibles.
-
-Les modèles sélectionnés seront ensuite intégrés au système d'inférence pour le déploiement de l'application.
+Les modèles ont été évalués sur Kaggle (GPU). L'application fonctionne sur CPU.
 
 ---
 
