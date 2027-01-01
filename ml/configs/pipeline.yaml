@@ -1,0 +1,11 @@
+# Settings of the object-removal pipeline (ml/common/pipeline.py).
+
+segmenter: mobilesam  # mobilesam | sam2
+inpainter: lama       # lama | telea | sd
+fallback: telea       # used if the inpainter cannot load or runs out of memory
+
+dilation_px: 5        # grow the mask to cover the object edges
+box_padding: 0.10     # grow the user box by 10 % (half on each side)
+
+device: auto          # auto | cpu | cuda
+seed: 42              # only used by Stable Diffusion
